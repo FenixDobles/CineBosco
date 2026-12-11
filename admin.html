@@ -21,7 +21,7 @@
         <h1 class="text-xl font-extrabold text-white">Panel Admin CineBosco</h1>
         <p class="text-xs text-slate-400 mt-1">Ingresa la clave de organizador</p>
       </div>
-      <input type="password" id="admin-pass-input" placeholder="Inserte la contraseña" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" onkeyup="if(event.key==='Enter') checkLogin()" />
+      <input type="password" id="admin-pass-input" placeholder="Contraseña (default: bosco2026)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" onkeyup="if(event.key==='Enter') checkLogin()" />
       <button onclick="checkLogin()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition">Ingresar al Panel</button>
     </div>
   </div>
@@ -42,6 +42,7 @@
         <button onclick="switchTab('scanner')" id="tab-scanner" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">📷 Escanear QR</button>
         <button onclick="switchTab('pos')" id="tab-pos" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">3. Taquilla Física</button>
         <button onclick="switchTab('sala')" id="tab-sala" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">4. Mapa Sala</button>
+        <button onclick="switchTab('notify')" id="tab-notify" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">📢 Avisar Clientes</button>
         <button onclick="switchTab('config')" id="tab-config" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">⚙️ Configurar Web</button>
       </div>
     </header>
@@ -189,7 +190,48 @@
       </div>
     </section>
 
-    <!-- TAB 5: CONFIGURACIÓN DE LA WEB PÚBLICA -->
+    <!-- TAB 5: AVISAR A CLIENTES ANTERIORES POR WHATSAPP -->
+    <section id="view-notify" class="hidden bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">📢 Avisar Nuevas Funciones a Compradores</h2>
+          <p class="text-xs text-slate-400">Extrae automáticamente los contactos únicos de tus reservas sin modificar ningún dato en Firebase.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="copyAllPhones()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700">📋 Copiar Números</button>
+          <button type="button" onclick="resetNotifiedStatus()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700">🔄 Reiniciar Marcas</button>
+        </div>
+      </div>
+
+      <!-- Editor de Mensaje -->
+      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <label class="text-xs font-bold text-sky-400">Mensaje de WhatsApp (usa <code class="bg-slate-900 px-1.5 py-0.5 rounded text-amber-300">{nombre}</code> para personalizar):</label>
+          <select id="notify-filter-status" onchange="renderNotifyList()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:border-sky-500 focus:outline-none">
+            <option value="all">👥 Todos con teléfono</option>
+            <option value="approved">✓ Solo compras aprobadas</option>
+            <option value="pending_send">⏳ Pendientes de avisar</option>
+          </select>
+        </div>
+        <textarea id="notify-template" rows="5" oninput="renderNotifyList()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-white leading-relaxed focus:border-sky-500 focus:outline-none">🎬 *¡HOLA {nombre}! VUELVE CINEBOSCO* 🍿✨
+
+Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, queremos avisarte antes que nadie que ya tenemos *NUEVAS FUNCIONES* disponibles.
+
+🎟️ Ingresa a nuestra web, elige tu butaca numerada y asegura tu entrada en preventa:
+👉 [PEGA AQUÍ EL ENLACE DE TU WEB]
+
+¡Te esperamos en sala! 💙🎥</textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span id="notify-stats">0 contactos únicos encontrados</span>
+          <span>Nota: Al pulsar "Enviar WhatsApp", el contacto se marca como avisado automáticamente.</span>
+        </div>
+      </div>
+
+      <!-- Lista de Contactos Únicos -->
+      <div id="notify-list" class="grid md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- TAB 6: CONFIGURACIÓN DE LA WEB PÚBLICA -->
     <section id="view-config" class="hidden bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-6">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">⚙️ Configurar Cartelera, Dulcería y QR Yape</h2>
@@ -457,6 +499,7 @@
       ordersData = snap.val() || {};
       updateKPIs();
       renderOrders();
+      renderNotifyList();
     });
 
     onValue(ref(db, 'occupiedSeats'), (snap) => {
@@ -482,12 +525,13 @@
       if (tab !== 'scanner' && html5QrScanner) {
         stopQrScanner();
       }
-      ['orders', 'scanner', 'pos', 'sala', 'config'].forEach(t => {
+      ['orders', 'scanner', 'pos', 'sala', 'notify', 'config'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
         document.getElementById(`tab-${t}`).className = t === tab
           ? "px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs"
           : "px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs";
       });
+      if (tab === 'notify') renderNotifyList();
     };
 
     // ESCÁNER QR
@@ -658,6 +702,114 @@
       );
       return `https://wa.me/${pePhone}?text=${msg}`;
     }
+
+    // MÓDULO AVISAR CLIENTES (SIN MODIFICAR FIREBASE)
+    function getNotifiedMap() {
+      try {
+        return JSON.parse(localStorage.getItem('cinebosco_notified_phones') || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getUniqueContacts() {
+      const statusFilter = document.getElementById('notify-filter-status')?.value || 'all';
+      const notifiedMap = getNotifiedMap();
+      const map = new Map();
+
+      Object.values(ordersData).forEach(o => {
+        if (statusFilter === 'approved' && o.status !== 'approved') return;
+        const rawDigits = String(o.buyerPhone || '').replace(/\D/g, '');
+        if (rawDigits.length < 7) return;
+        const pePhone = rawDigits.startsWith('51') ? rawDigits : `51${rawDigits}`;
+
+        if (!map.has(pePhone)) {
+          map.set(pePhone, {
+            pePhone,
+            displayPhone: o.buyerPhone,
+            buyerName: (o.buyerName || 'Amigo(a)').trim(),
+            ordersCount: 1,
+            lastMovie: o.movieTitle || '',
+            hasApproved: o.status === 'approved',
+            notified: Boolean(notifiedMap[pePhone])
+          });
+        } else {
+          const item = map.get(pePhone);
+          item.ordersCount += 1;
+          if (o.status === 'approved') item.hasApproved = true;
+        }
+      });
+
+      let contacts = Array.from(map.values());
+      if (statusFilter === 'pending_send') {
+        contacts = contacts.filter(c => !c.notified);
+      }
+      return contacts;
+    }
+
+    window.renderNotifyList = () => {
+      const listEl = document.getElementById('notify-list');
+      const statsEl = document.getElementById('notify-stats');
+      if (!listEl || !statsEl) return;
+
+      const template = document.getElementById('notify-template').value || '';
+      const contacts = getUniqueContacts();
+      const sentCount = contacts.filter(c => c.notified).length;
+      statsEl.textContent = `${contacts.length} contacto(s) únicos • ${sentCount} avisado(s)`;
+
+      listEl.innerHTML = '';
+      if (contacts.length === 0) {
+        listEl.innerHTML = '<div class="col-span-2 bg-slate-950 border border-slate-800 rounded-xl p-6 text-center text-xs text-slate-400">No hay contactos con número de teléfono en este filtro.</div>';
+        return;
+      }
+
+      contacts.forEach(c => {
+        const personalizedMsg = template.replace(/\{nombre\}/gi, c.buyerName);
+        const waHref = `https://wa.me/${c.pePhone}?text=${encodeURIComponent(personalizedMsg)}`;
+
+        const card = document.createElement('div');
+        card.className = `bg-slate-950 border ${c.notified ? 'border-emerald-500/40' : 'border-slate-800'} p-3.5 rounded-xl flex items-center justify-between gap-3`;
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <p class="font-bold text-sm text-white truncate">${c.buyerName}</p>
+              ${c.notified ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">✓ Avisado</span>' : ''}
+            </div>
+            <p class="text-xs text-slate-400 font-mono mt-0.5">${c.displayPhone} · <span class="font-sans text-slate-500">${c.ordersCount} reserva(s)</span></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a href="${waHref}" target="_blank" onclick="markContactNotified('${c.pePhone}', true)" class="px-3 py-2 rounded-lg ${c.notified ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'} text-xs font-extrabold transition">
+              📲 ${c.notified ? 'Reenviar' : 'Enviar WhatsApp'}
+            </a>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    };
+
+    window.markContactNotified = (pePhone, state) => {
+      const map = getNotifiedMap();
+      if (state) map[pePhone] = true;
+      else delete map[pePhone];
+      localStorage.setItem('cinebosco_notified_phones', JSON.stringify(map));
+      setTimeout(renderNotifyList, 150);
+    };
+
+    window.resetNotifiedStatus = async () => {
+      const ok = await showBoscoConfirm("¿Deseas limpiar las marcas de 'Avisado' para iniciar una nueva ronda de mensajes?");
+      if (!ok) return;
+      localStorage.removeItem('cinebosco_notified_phones');
+      renderNotifyList();
+    };
+
+    window.copyAllPhones = () => {
+      const contacts = getUniqueContacts();
+      if (contacts.length === 0) return showBoscoAlert("No hay números disponibles para copiar.");
+      const text = contacts.map(c => c.displayPhone).join(', ');
+      navigator.clipboard.writeText(text).then(() => {
+        showBoscoAlert(`¡${contacts.length} número(s) copiados al portapapeles!`);
+      });
+    };
 
     window.renderOrders = () => {
       const q = document.getElementById('search-order').value.toLowerCase();
