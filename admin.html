@@ -139,8 +139,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-400 mb-1">Función</label>
             <select id="pos-show" onchange="renderPosSeats()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-              <option value="show1">Función Oratoriana (5:00 PM)</option>
-              <option value="show2">Función Juvenil (7:00 PM)</option>
+              <option value="show1">Función 1</option>
+              <option value="show2">Función 2</option>
             </select>
           </div>
           <div>
@@ -181,8 +181,8 @@
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">💺 Estado de Sala en Vivo</h2>
         <select id="map-show-select" onchange="renderLiveMap()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
-          <option value="show1">Función Oratoriana (5:00 PM)</option>
-          <option value="show2">Función Juvenil (7:00 PM)</option>
+          <option value="show1">Función 1</option>
+          <option value="show2">Función 2</option>
         </select>
       </div>
       <div class="overflow-x-auto bg-slate-950 p-5 rounded-xl border border-slate-800">
@@ -236,6 +236,19 @@ Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, que
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">⚙️ Configurar Cartelera, Dulcería y QR Yape</h2>
         <button onclick="saveConfig()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">💾 Guardar Cambios en la Web</button>
+      </div>
+
+      <!-- HERRAMIENTA DE RELEVO / MIGRACIÓN DE FUNCIONES -->
+      <div class="bg-amber-500/10 border border-amber-500/40 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h3 class="font-extrabold text-amber-300 text-sm">🔄 Relevo de Funciones (Eliminar Función 1 y mover Función 2 → Función 1)</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Descarga un respaldo automático, borra los registros/butacas de la <strong>Función 1</strong>, traslada todas las compras y butacas ocupadas de la <strong>Función 2 hacia la Función 1</strong>, y deja la <strong>Función 2 vacía</strong> lista para configurar la nueva película.
+          </p>
+        </div>
+        <button type="button" onclick="promoteShow2ToShow1()" class="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shrink-0 transition">
+          🚀 Ejecutar Relevo (F2 → F1)
+        </button>
       </div>
 
       <div class="grid md:grid-cols-3 gap-4">
@@ -431,25 +444,25 @@ Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, que
       shows: {
         show1: {
           id: "show1",
-          tag: "FUNCIÓN ORATORIANA • 5:00 PM",
-          title: "Moana 2",
-          desc: "Función especial para niños del oratorio y familias. Apta para todo público.",
-          normalPrice: 7.00,
-          price: 5.00,
-          presaleDate: "Hasta el 30 de Nov",
+          tag: "FUNCIÓN 1 • 5:00 PM",
+          title: "Película 1",
+          desc: "",
+          normalPrice: 5.00,
+          price: 4.00,
+          presaleDate: "",
           soldOut: false,
-          poster: "https://images.unsplash.com/photo-1518929458119-e5bf444c30f4?auto=format&fit=crop&w=600&q=80"
+          poster: ""
         },
         show2: {
           id: "show2",
-          tag: "FUNCIÓN JUVENIL • 7:00 PM",
-          title: "Five Nights at Freddy's",
-          desc: "Suspenso y terror para disfrutar con amigos. Recomendada para mayores de 13 años.",
-          normalPrice: 9.00,
-          price: 7.00,
-          presaleDate: "Hasta el 30 de Nov",
+          tag: "FUNCIÓN 2 • 7:00 PM",
+          title: "Nueva Función",
+          desc: "Próximamente",
+          normalPrice: 5.00,
+          price: 4.00,
+          presaleDate: "",
           soldOut: false,
-          poster: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80"
+          poster: ""
         }
       },
       snacks: [
@@ -475,6 +488,17 @@ Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, que
       document.getElementById('kpi-snacks-s2-name').textContent = `${s2Tag}:`;
       document.getElementById('opt-filter-show1').textContent = `1️⃣ ${s1Tag}`;
       document.getElementById('opt-filter-show2').textContent = `2️⃣ ${s2Tag}`;
+
+      const posSelect = document.getElementById('pos-show');
+      if (posSelect && posSelect.options.length >= 2) {
+        posSelect.options[0].textContent = `${s1Tag} (${currentConfig.shows?.show1?.title || 'Función 1'})`;
+        posSelect.options[1].textContent = `${s2Tag} (${currentConfig.shows?.show2?.title || 'Función 2'})`;
+      }
+      const mapSelect = document.getElementById('map-show-select');
+      if (mapSelect && mapSelect.options.length >= 2) {
+        mapSelect.options[0].textContent = `${s1Tag} (${currentConfig.shows?.show1?.title || 'Función 1'})`;
+        mapSelect.options[1].textContent = `${s2Tag} (${currentConfig.shows?.show2?.title || 'Función 2'})`;
+      }
     }
 
     onValue(ref(db, 'config'), (snap) => {
@@ -532,6 +556,83 @@ Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, que
           : "px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs";
       });
       if (tab === 'notify') renderNotifyList();
+    };
+
+    // RELEVO DE FUNCIONES: ELIMINAR FUNCIÓN 1 Y MOVER FUNCIÓN 2 A FUNCIÓN 1
+    window.promoteShow2ToShow1 = async () => {
+      const s1Title = currentConfig.shows?.show1?.title || 'Función 1';
+      const s2Title = currentConfig.shows?.show2?.title || 'Función 2';
+
+      const s1Orders = Object.entries(ordersData).filter(([, o]) => (o.showId || 'show1') === 'show1');
+      const s2Orders = Object.entries(ordersData).filter(([, o]) => o.showId === 'show2');
+
+      const confirmMsg =
+        `⚠️ CONFIRMAR RELEVO DE FUNCIONES:\n\n` +
+        `1. Se descargará un respaldo JSON automático.\n` +
+        `2. Se ELIMINARÁN ${s1Orders.length} reserva(s) y butacas de Función 1 (${s1Title}).\n` +
+        `3. Se MOVERÁN ${s2Orders.length} reserva(s) y butacas de Función 2 (${s2Title}) hacia Función 1.\n` +
+        `4. La Función 2 quedará vacía para la nueva película.\n\n` +
+        `¿Deseas continuar?`;
+
+      const ok = await showBoscoConfirm(confirmMsg);
+      if (!ok) return;
+
+      // 1. Descargar respaldo JSON completo antes de modificar Firebase
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        config: currentConfig,
+        orders: ordersData,
+        occupiedSeats: occupiedData
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `Respaldo_CineBosco_${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+
+      // 2. Preparar actualización atómica en Firebase
+      const updates = {};
+
+      // Borrar órdenes de show1
+      s1Orders.forEach(([key]) => {
+        updates[`orders/${key}`] = null;
+      });
+
+      // Mover órdenes de show2 a show1
+      s2Orders.forEach(([key]) => {
+        updates[`orders/${key}/showId`] = 'show1';
+      });
+
+      // Mover butacas ocupadas de show2 a show1 y limpiar show2
+      updates['occupiedSeats/show1'] = occupiedData.show2 || {};
+      updates['occupiedSeats/show2'] = null;
+
+      // Mover configuración de show2 a show1 y dejar show2 limpia
+      const oldShow2 = currentConfig.shows?.show2 || {};
+      updates['config/shows/show1'] = {
+        ...oldShow2,
+        id: 'show1'
+      };
+      updates['config/shows/show2'] = {
+        id: 'show2',
+        tag: 'FUNCIÓN 2 • 7:00 PM',
+        title: 'Nueva Película',
+        desc: 'Próximamente',
+        normalPrice: oldShow2.normalPrice ?? 5.00,
+        price: oldShow2.price ?? 4.00,
+        presaleDate: oldShow2.presaleDate || '',
+        soldOut: false,
+        poster: ''
+      };
+
+      await update(ref(db), updates);
+      isEditingSnacks = false;
+      showBoscoAlert(
+        `✅ ¡Relevo completado!\n\n` +
+        `• Se descargó tu respaldo JSON.\n` +
+        `• "${s2Title}" ahora es la Función 1 con todas sus compras y butacas intactas.\n` +
+        `• Ya puedes editar los datos de la nueva película en la Función 2 y guardar cambios.`
+      );
     };
 
     // ESCÁNER QR
@@ -703,7 +804,7 @@ Como ya fuiste parte de nuestra función anterior en *Obra Social Bosconia*, que
       return `https://wa.me/${pePhone}?text=${msg}`;
     }
 
-    // MÓDULO AVISAR CLIENTES (SIN MODIFICAR FIREBASE)
+    // MÓDULO AVISAR CLIENTES
     function getNotifiedMap() {
       try {
         return JSON.parse(localStorage.getItem('cinebosco_notified_phones') || '{}');
